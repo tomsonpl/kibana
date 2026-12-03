@@ -6,13 +6,91 @@
  */
 
 import { monaco } from '@kbn/code-editor';
+import { StepCategory } from '@kbn/workflows';
+import { z } from '@kbn/zod/v4';
 import { runWorkflowYamlValidations } from './run_workflow_yaml_validations';
 import { createMockWorkflowContextRegistry } from '../../../../common/lib/create_workflow_context_registry.mock';
+import { stepSchemas } from '../../../../common/step_schemas';
 import { performComputation } from '../../../entities/workflows/store/workflow_detail/utils/computation';
 
 const emptyRegistry = createMockWorkflowContextRegistry();
 
 describe('runWorkflowYamlValidations', () => {
+  it('reports registered step input refinements for two targets, resolving YAML aliases', () => {
+    const message = 'Set exactly one of agent_ids, agent_policy_ids or agent_platforms';
+    const inputSchema = z
+      .strictObject({
+        saved_query: z.string(),
+        agent_ids: z.array(z.string()).optional(),
+        agent_policy_ids: z.array(z.string()).optional(),
+        agent_platforms: z.array(z.enum(['linux', 'darwin', 'windows'])).optional(),
+      })
+      .refine(
+        (input) =>
+          [input.agent_ids, input.agent_policy_ids, input.agent_platforms].filter(
+            (target) => target !== undefined
+          ).length === 1,
+        { message }
+      );
+    const getStepDefinitionSpy = jest
+      .spyOn(stepSchemas, 'getStepDefinition')
+      .mockImplementation((stepType) =>
+        stepType === 'osquery.runQuery'
+          ? {
+              id: 'osquery.runQuery',
+              label: 'Run query',
+              description: 'Run a saved query',
+              category: StepCategory.Kibana,
+              inputSchema,
+              outputSchema: z.object({}),
+            }
+          : undefined
+      );
+    const yaml = [
+      'name: step-input-workflow',
+      'consts:',
+      '  policies: &pols [p1]',
+      'steps:',
+      '  - name: query',
+      '    type: osquery.runQuery',
+      '    with:',
+      '      saved_query: q',
+      '      agent_ids: [a1]',
+      '      agent_policy_ids: *pols',
+    ].join('\n');
+    const model = monaco.editor.createModel(yaml, 'yaml');
+
+    try {
+      const { yamlDocument, yamlLineCounter, workflowLookup } = performComputation(yaml);
+      if (!yamlDocument || !yamlLineCounter || !workflowLookup) {
+        throw new Error('Expected a parsed workflow and lookup');
+      }
+      const results = runWorkflowYamlValidations({
+        registry: emptyRegistry,
+        yamlString: yaml,
+        model,
+        yamlDocument,
+        lineCounter: yamlLineCounter,
+        workflowLookup,
+      });
+
+      expect(results.filter((result) => result.ruleId === 'invalidStepInput')).toEqual([
+        expect.objectContaining({
+          owner: 'step-input-validation',
+          severity: 'error',
+          message,
+          startLineNumber: 7,
+          startColumn: 5,
+          endLineNumber: 7,
+          endColumn: 9,
+        }),
+      ]);
+    } finally {
+      getStepDefinitionSpy.mockRestore();
+      model.dispose();
+    }
+  });
+
   it('shares step contexts across variable and Liquid validation only within one run', () => {
     const yaml = [
       'name: shared-context-workflow',

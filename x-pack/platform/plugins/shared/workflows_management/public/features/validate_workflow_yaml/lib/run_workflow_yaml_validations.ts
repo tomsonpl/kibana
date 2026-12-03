@@ -23,6 +23,10 @@ import { validateIgnoredFetcherSetting } from './validate_ignored_fetcher_settin
 import { validateJsonSchemaDefaults } from './validate_json_schema_defaults';
 import { validateParallelFanOut } from './validate_parallel_fan_out';
 import { validateParallelMode } from './validate_parallel_mode';
+import {
+  getRegisteredStepInputSchema,
+  validateStepInputRefinements,
+} from './validate_step_input_refinements';
 import { validateStepNameUniqueness } from './validate_step_name_uniqueness';
 import { validateTriggerConditions } from './validate_trigger_conditions';
 import { validateWorkflowOutputsInYaml } from './validate_workflow_outputs_in_yaml';
@@ -79,6 +83,12 @@ export function runWorkflowYamlValidations({
       ...validateIgnoredFetcherSetting(workflowLookup, lineCounter),
       ...validateIfConditions(workflowLookup, lineCounter),
       ...validateParallelMode(workflowLookup, lineCounter),
+      ...validateStepInputRefinements(
+        workflowLookup,
+        lineCounter,
+        getRegisteredStepInputSchema,
+        yamlDocument
+      ),
       ...validateParallelFanOut(workflowLookup, lineCounter),
       ...validateAwaitExecutionsReferences(workflowLookup, lineCounter)
     );
