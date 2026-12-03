@@ -6,7 +6,9 @@
  */
 
 import { OutputErrorCode, PreDispatchErrorCode } from '../../contract/error_codes';
+import { EXACTLY_ONE_TARGET_MESSAGE } from '../../contract/schemas';
 import {
+  EXACTLY_ONE_PACK_MESSAGE,
   RunPackStepId,
   runPackInputSchema,
   runPackOutputSchema,
@@ -92,6 +94,72 @@ describe('runPackInputSchema', () => {
     expect(runPackInputSchema.safeParse({ pack: 'abc', ...target, max_rows: 10001 }).success).toBe(
       false
     );
+  });
+});
+
+// The workflows editor reports the `custom` issues of a step's input schema (the `.refine()` checks
+// that the JSON Schema behind monaco-yaml cannot express). These tests pin the shape it relies on.
+describe('runPackInputSchema refine issues', () => {
+  const getIssues = (input: unknown) => {
+    const result = runPackInputSchema.safeParse(input);
+
+    return result.success ? [] : result.error.issues;
+  };
+
+  it('reports a custom issue at the root for pack and prebuilt_pack', () => {
+    expect(getIssues({ pack: 'abc', prebuilt_pack: 'forensic-persistence', ...target })).toEqual([
+      expect.objectContaining({ code: 'custom', path: [], message: EXACTLY_ONE_PACK_MESSAGE }),
+    ]);
+  });
+
+  it('reports a custom issue at the root for two targets', () => {
+    expect(getIssues({ pack: 'abc', ...target, agent_policy_ids: ['policy-1'] })).toEqual([
+      expect.objectContaining({ code: 'custom', path: [], message: EXACTLY_ONE_TARGET_MESSAGE }),
+    ]);
+  });
+
+  it.each(['0s', '31m'])('reports a custom issue on wait_timeout for %s', (waitTimeout) => {
+    expect(getIssues({ pack: 'abc', ...target, wait_timeout: waitTimeout })).toEqual([
+      expect.objectContaining({
+        code: 'custom',
+        path: ['wait_timeout'],
+        message: 'wait_timeout must be above zero and at most 30m',
+      }),
+    ]);
+  });
+
+  it('reports two separate custom issues at the root when both refines fail', () => {
+    const issues = getIssues({
+      pack: 'abc',
+      prebuilt_pack: 'forensic-persistence',
+      ...target,
+      agent_policy_ids: ['policy-1'],
+    });
+
+    expect(issues).toHaveLength(2);
+    expect(issues.map((issue) => [issue.code, issue.path, issue.message])).toEqual([
+      ['custom', [], EXACTLY_ONE_PACK_MESSAGE],
+      ['custom', [], EXACTLY_ONE_TARGET_MESSAGE],
+    ]);
+  });
+
+  it('reports invalid_format next to the custom issue for a malformed wait_timeout', () => {
+    expect(getIssues({ pack: 'abc', ...target, wait_timeout: 'abc' })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'invalid_format', path: ['wait_timeout'] }),
+        expect.objectContaining({ code: 'custom', path: ['wait_timeout'] }),
+      ])
+    );
+  });
+
+  it('reports no custom issue for a templated agent_ids next to agent_policy_ids', () => {
+    const issues = getIssues({
+      pack: 'abc',
+      agent_ids: '{{ inputs.ids }}',
+      agent_policy_ids: ['p'],
+    });
+
+    expect(issues.filter((issue) => issue.code === 'custom')).toEqual([]);
   });
 });
 
