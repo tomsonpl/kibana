@@ -121,6 +121,12 @@ export interface WorkflowValidationRules {
     defaultSeverity: 'error';
     values: { reason: string };
   };
+  // -- step inputs --------------------------------------------------------------
+  invalidStepInput: {
+    owner: 'step-input-validation';
+    defaultSeverity: 'error';
+    values: { stepType: string; reason: string };
+  };
   // -- workflow inputs ----------------------------------------------------------
   /** An input key the target workflow does not declare. */
   unknownInputKey: {
@@ -323,6 +329,8 @@ export const WORKFLOW_VALIDATION_RULES: {
   serviceAccountUnavailable: { owner: 'service-account-validation', defaultSeverity: 'warning' },
 
   invalidStepProperty: { owner: 'step-property-validation', defaultSeverity: 'error' },
+
+  invalidStepInput: { owner: 'step-input-validation', defaultSeverity: 'error' },
 
   unknownInputKey: { owner: 'workflow-inputs-validation', defaultSeverity: 'warning' },
   invalidInputType: { owner: 'workflow-inputs-validation', defaultSeverity: 'error' },

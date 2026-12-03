@@ -125,6 +125,10 @@ interface YamlValidationResultStepPropertyError extends YamlValidationDiagnostic
   owner: 'step-property-validation';
 }
 
+interface YamlValidationResultStepInput extends YamlValidationDiagnosticBase {
+  owner: 'step-input-validation';
+}
+
 interface YamlValidationResultStepPropertyValid extends YamlValidationDecorationBase {
   severity: null;
   owner: 'step-property-validation';
@@ -186,6 +190,7 @@ export const CUSTOM_YAML_VALIDATION_MARKER_OWNERS = [
   'service-account-validation',
   'json-schema-default-validation',
   'step-property-validation',
+  'step-input-validation',
   'workflow-inputs-validation',
   'trigger-condition-validation',
   'workflow-output-validation',
@@ -218,6 +223,7 @@ export type YamlValidationDiagnostic =
   | YamlValidationResultServiceAccount
   | YamlValidationResultJsonSchemaDefault
   | YamlValidationResultStepPropertyError
+  | YamlValidationResultStepInput
   | YamlValidationResultWorkflowInputsError
   | YamlValidationResultTriggerConditionError
   | YamlValidationResultWorkflowOutput
