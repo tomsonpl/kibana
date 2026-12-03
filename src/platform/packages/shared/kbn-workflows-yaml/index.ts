@@ -26,6 +26,7 @@ export {
   isDynamicValue,
   isVariableValue,
   isLiquidTagValue,
+  isIssueOnTemplateValue,
 } from './common/regex';
 
 // JSON Schema template-tolerance weaver
